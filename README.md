@@ -22,24 +22,17 @@ npm run lint
 
 播放用浏览器的 Web Audio，不需要额外的音源或账号。上次选的调、进行和速度会留在这台浏览器里。
 
-## Cloudflare Pages
+## Cloudflare
 
-构建会产出静态目录 `out/`，可以直接挂到 Cloudflare Pages，再用你自己的域名。
+`npm run build` writes the static site to `out/`. `wrangler.jsonc` publishes that folder, so do not use the Next.js preset. That preset runs `opennextjs-cloudflare` and fails on this static export.
 
-在 Cloudflare 里选 **Workers & Pages → Create → Pages → Connect to Git**，仓库选 `ljding94/ChordBook`：
+In the Worker’s build settings:
 
-| 设置 | 值 |
+| Setting | Value |
 | --- | --- |
-| Production branch | `main` |
 | Build command | `npm run build` |
-| Build output directory | `out` |
+| Deploy command | `npx wrangler deploy` |
+| Root directory | `/` |
 | Node.js | 22 |
 
-保存后 Pages 会在每次推送到 `main` 时自动构建。构建成功后，在该项目的 **Custom domains** 里加上你的域名，按提示改 DNS。
-
-也可以在本机直接发布同一次构建：
-
-```bash
-npm run build
-npx wrangler pages deploy out --project-name chordbook
-```
+No build variables are required. The Worker name in `wrangler.jsonc` is `chordbook`; the custom domain has to be attached to that Worker.
