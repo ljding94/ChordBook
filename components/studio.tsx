@@ -341,6 +341,12 @@ export function Studio() {
           if (!node) continue;
           node.style.transition = "transform 180ms ease";
         }
+        const handle = cardNodes.current[index];
+        try {
+          handle?.setPointerCapture(pointerId);
+        } catch {
+          // A pointer that is already gone cannot be captured. The window listeners still track it.
+        }
       }
       const dragged = cardNodes.current[index];
       if (dragged) {
@@ -359,11 +365,6 @@ export function Studio() {
     window.addEventListener("pointermove", movePointer);
     window.addEventListener("pointerup", finish);
     window.addEventListener("pointercancel", finish);
-    try {
-      event.currentTarget.setPointerCapture(event.pointerId);
-    } catch {
-      // A pointer that is already gone cannot be captured. The window listeners still track it.
-    }
   }
 
   function onChord(index: number) {
