@@ -7,7 +7,15 @@ function octaveLabel(midi: number) {
   return `C${Math.floor(midi / 12) - 1}`;
 }
 
-export function Piano({ midis, rootPc }: { midis: number[]; rootPc: number }) {
+/** Gold dashes on the key's own color. The bass is the same chord, one octave down. */
+function bassFill(base: string) {
+  return {
+    backgroundColor: base,
+    backgroundImage: "repeating-linear-gradient(135deg, #f0c36a 0 2px, transparent 2px 5px)",
+  };
+}
+
+export function Piano({ midis }: { midis: number[] }) {
   if (midis.length === 0) return null;
   const lowest = Math.min(...midis);
   const highest = Math.max(...midis);
@@ -18,6 +26,7 @@ export function Piano({ midis, rootPc }: { midis: number[]; rootPc: number }) {
   const whites = keys.filter((midi) => WHITE_PITCHES.has(midi % 12));
   const blacks = keys.filter((midi) => !WHITE_PITCHES.has(midi % 12));
   const held = new Set(midis);
+  const bassMidi = Math.min(...midis);
   const whiteShare = 100 / whites.length;
   const blackShare = whiteShare * 0.62;
 
@@ -26,23 +35,20 @@ export function Piano({ midis, rootPc }: { midis: number[]; rootPc: number }) {
       <div className="flex h-full">
         {whites.map((midi) => {
           const on = held.has(midi);
-          const root = on && midi % 12 === rootPc;
+          const bass = midi === bassMidi;
           const isC = midi % 12 === 0;
           return (
             <div
               key={midi}
               className={cn(
                 "relative h-full min-w-0 flex-1 border-y border-l border-[#e4d7c6] last:border-r",
-                root ? "bg-[#2a211c]" : on ? "bg-[#f0c36a]" : "bg-[#fffaf3]",
+                on && !bass && "bg-[#f0c36a]",
+                !on && "bg-[#fffaf3]",
               )}
+              style={bass ? bassFill("#fffaf3") : undefined}
             >
               {isC ? (
-                <span
-                  className={cn(
-                    "absolute bottom-1 left-1/2 -translate-x-1/2 font-mono text-[9px] leading-none tracking-tight",
-                    root ? "text-[#f6f1e7]" : "text-[#8a7b6b]",
-                  )}
-                >
+                <span className="absolute bottom-1 left-1/2 -translate-x-1/2 font-mono text-[9px] leading-none tracking-tight text-[#8a7b6b]">
                   {octaveLabel(midi)}
                 </span>
               ) : null}
@@ -53,17 +59,19 @@ export function Piano({ midis, rootPc }: { midis: number[]; rootPc: number }) {
       {blacks.map((midi) => {
         const whiteIndex = whites.filter((white) => white < midi).length;
         const on = held.has(midi);
-        const root = on && midi % 12 === rootPc;
+        const bass = midi === bassMidi;
         return (
           <div
             key={midi}
             className={cn(
               "absolute top-0 h-[54px] rounded-b-[4px]",
-              root ? "bg-[#e0a03a]" : on ? "bg-[#c4842a]" : "bg-[#241c17]",
+              on && !bass && "bg-[#f0c36a]",
+              !on && "bg-[#241c17]",
             )}
             style={{
               width: `${blackShare}%`,
               left: `${whiteIndex * whiteShare - blackShare / 2}%`,
+              ...(bass ? bassFill("#241c17") : null),
             }}
           />
         );

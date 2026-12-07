@@ -612,7 +612,7 @@ export function Studio() {
           <section className="grid min-w-0 items-center gap-4 rounded-[24px] border border-[#e4d7c6] bg-[#fffaf3]/80 p-4 sm:grid-cols-[minmax(0,1fr)_160px]">
             <div>
               <p className="mb-2 text-xs tracking-[0.16em] text-[#8a7b6b]">{copy.piano}</p>
-              <Piano midis={shown.midis} rootPc={shown.rootPc} />
+              <Piano midis={shown.midis} />
             </div>
             <div>
               <p className="mb-2 text-xs tracking-[0.16em] text-[#8a7b6b]">{copy.guitar}</p>
