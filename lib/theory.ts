@@ -560,19 +560,19 @@ export function fretsToPitchClasses(frets: number[]) {
   return [...sounded].sort((a, b) => a - b);
 }
 
+/** Nearest MIDI note to middle C (C4, MIDI 60). F♯, a tie, stays below it. */
+function nearestMiddleC(pitchClass: number) {
+  const pc = (pitchClass + 12) % 12;
+  const above = 60 + pc;
+  const below = above - 12;
+  return above - 60 < 60 - below ? above : below;
+}
+
 export function voiceMidis(rootPc: number, quality: Quality, bass: Bass) {
   const intervals = INTERVALS[quality];
   const bassInterval = bass === 1 ? 0 : bass === 3 ? intervals[1] : intervals[2];
-  let bassMidi = 36 + ((rootPc + bassInterval) % 12);
-  if (bassMidi < 43) bassMidi += 12;
-
-  const notes = new Set<number>([bassMidi]);
-  for (const interval of intervals) {
-    let midi = 60 + ((rootPc + interval) % 12);
-    while (midi < bassMidi + 10) midi += 12;
-    while (midi > bassMidi + 24) midi -= 12;
-    notes.add(midi);
-  }
+  const notes = new Set(intervals.map((interval) => nearestMiddleC(rootPc + interval)));
+  notes.add(nearestMiddleC(rootPc + bassInterval) - 12);
   return [...notes].sort((a, b) => a - b);
 }
 

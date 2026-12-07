@@ -43,9 +43,9 @@ import {
   alternativesFor,
   chordSymbol,
   choiceFor,
+  cycleOptions,
   getKey,
   naturalQuality,
-  nextChoice,
   pretty,
   progressionById,
   realizeProgression,
@@ -368,24 +368,24 @@ export function Studio() {
   }
 
   function onChord(index: number) {
-    if (songMode) {
-      setSelected(index);
-      player.preview(chords[index]);
-      return;
-    }
-    const step = arrangement[index];
-    if (!step) return;
-    if (player.playing || index === safeIndex) {
-      const choice = nextChoice(step.degree, { quality: step.quality, bass: step.bass });
-      const next = arrangement.slice();
-      next[index] = { ...step, quality: choice.quality, bass: choice.bass };
-      commit(next);
-      player.preview(realizeStep(keyId, { degree: step.degree, roman: step.roman }, choice));
-      return;
-    }
     setSelected(index);
     setSpotlight(null);
-    player.preview(chords[index]);
+    const chord = chords[index];
+    if (chord) player.preview(chord);
+  }
+
+  function onPick(index: number, choice: VoicingChoice) {
+    const step = arrangement[index];
+    if (!step || songMode) return;
+    if (step.quality === choice.quality && step.bass === choice.bass) {
+      onChord(index);
+      return;
+    }
+    const next = arrangement.slice();
+    next[index] = { ...step, quality: choice.quality, bass: choice.bass };
+    commit(next);
+    setSelected(index);
+    player.preview(realizeStep(keyId, { degree: step.degree, roman: step.roman }, choice));
   }
 
   function onPreset(id: PresetId) {
@@ -440,6 +440,7 @@ export function Studio() {
     index: number,
     editedMark: boolean,
     draggable: boolean,
+    colors: { symbol: string; choice: VoicingChoice; active: boolean; isDefault: boolean }[] | null,
   ) {
     const active = index === safeIndex && !spotlight;
     const minor = chord.quality === "min" || chord.quality.startsWith("m");
@@ -485,6 +486,33 @@ export function Studio() {
             {textFeel(lang, chord.degree, chord.feel)}
           </span>
         </Button>
+        {colors ? (
+          <div
+            className="mt-1 flex flex-wrap gap-1"
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            {colors.map((color) => (
+              <button
+                key={`${color.choice.quality}-${color.choice.bass}`}
+                type="button"
+                aria-pressed={color.active}
+                aria-label={color.isDefault ? `${color.symbol}, ${copy.defaultColor}` : color.symbol}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-display text-[11px] leading-4",
+                  color.active
+                    ? "bg-[#fff8ec] text-[#1c1712] ring-1 ring-[#e0a03a]"
+                    : "text-[#6d6256] hover:bg-[#fff8ec]",
+                )}
+                onClick={() => onPick(index, color.choice)}
+              >
+                {color.isDefault ? (
+                  <span className="size-1.5 shrink-0 rounded-full bg-[#e0a03a]" aria-hidden />
+                ) : null}
+                {color.symbol}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -662,7 +690,7 @@ export function Studio() {
                     <p className="mb-1 text-xs text-[#8a7b6b]">{copy.part[group.part.label]}</p>
                     <div className="flex flex-wrap gap-2">
                       {group.chords.map((chord, index) =>
-                        chordFace(chord, group.start + index, false, false),
+                        chordFace(chord, group.start + index, false, false, null),
                       )}
                     </div>
                   </div>
@@ -683,7 +711,19 @@ export function Studio() {
                       voiced &&
                       (step.quality !== voiced.quality || step.bass !== voiced.bass),
                   );
-                  return chordFace(chord, index, editedMark, true);
+                  const colors = step
+                    ? cycleOptions(step.degree).map((choice) => ({
+                        symbol: pretty(
+                          realizeStep(keyId, { degree: step.degree, roman: step.roman }, choice).symbol,
+                        ),
+                        choice,
+                        active: step.quality === choice.quality && step.bass === choice.bass,
+                        isDefault: Boolean(
+                          voiced && choice.quality === voiced.quality && choice.bass === voiced.bass,
+                        ),
+                      }))
+                    : null;
+                  return chordFace(chord, index, editedMark, true, colors);
                 })}
               </div>
             )}

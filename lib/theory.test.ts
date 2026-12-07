@@ -12,6 +12,7 @@ import {
   guitarShape,
   pretty,
   realizeProgression,
+  voiceMidis,
   type Quality,
 } from "./theory.ts";
 
@@ -149,6 +150,14 @@ describe("chord progressions", () => {
       realizeProgression(canon, "C", "triad").map((chord) => chord.symbol),
       ["C", "G", "Am", "Em", "F", "C", "F", "G"],
     );
+  });
+
+  it("voices C major around middle C, with the bass an octave lower", () => {
+    assert.deepEqual(voiceMidis(0, "maj", 1), [48, 55, 60, 64]);
+  });
+
+  it("keeps G major around middle C instead of stacking above it", () => {
+    assert.deepEqual(voiceMidis(7, "maj", 1), [43, 55, 59, 62]);
   });
 
   it("pretty-prints accidentals without touching chord quality letters", () => {
