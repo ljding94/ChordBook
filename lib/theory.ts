@@ -49,8 +49,8 @@ export type Progression = {
   mood: string;
   blurb: string;
   steps: Step[];
-  /** Kept out of the numbered list. Offered as a related loop instead. */
-  shelf?: "alt";
+  /** "alt" stays out of the numbered twelve. "custom" is one the player saved. */
+  shelf?: "alt" | "custom";
 };
 
 export type GuitarShape = {
@@ -123,6 +123,16 @@ const SUFFIX: Record<Quality, string> = {
   add9: "add9",
   sus4: "sus4",
   m7b5: "m7b5",
+};
+
+export const DEGREE_ROMAN: Record<Degree, string> = {
+  1: "I",
+  2: "ii",
+  3: "iii",
+  4: "IV",
+  5: "V",
+  6: "vi",
+  7: "vii°",
 };
 
 export const FEEL: Record<Degree, string> = {

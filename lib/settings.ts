@@ -1,6 +1,7 @@
 import type { Instrument } from "./audio";
 import { isPatternId, type PatternId } from "./groove";
 import { isLang, type Lang } from "./i18n";
+import { hasCustomId } from "./custom";
 import { PROGRESSIONS, isKeyId, isPresetId, type KeyId, type PresetId } from "./theory";
 
 export type Settings = {
@@ -55,9 +56,11 @@ function loadSettings(): Settings {
   return {
     keyId: isKeyId(keyCandidate) ? keyCandidate : DEFAULT_SETTINGS.keyId,
     preset: isPresetId(presetCandidate) ? presetCandidate : DEFAULT_SETTINGS.preset,
-    progressionId: PROGRESSIONS.some((item) => item.id === progressionCandidate)
-      ? (progressionCandidate as string)
-      : DEFAULT_SETTINGS.progressionId,
+    progressionId:
+      typeof progressionCandidate === "string" &&
+      (PROGRESSIONS.some((item) => item.id === progressionCandidate) || hasCustomId(progressionCandidate))
+        ? progressionCandidate
+        : DEFAULT_SETTINGS.progressionId,
     bpm: clampBpm(Number(params.get("bpm") || stored.bpm)),
     instrument: stored.instrument === "guitar" ? "guitar" : "keys",
     metronome: stored.metronome !== false,

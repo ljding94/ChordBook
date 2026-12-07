@@ -15,6 +15,15 @@ import { SongBin } from "@/components/song-bin";
 import { StandMode } from "@/components/stand-mode";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
+import {
+  addCustom,
+  getCustomSnapshot,
+  getServerCustom,
+  removeCustom,
+  subscribeCustom,
+  updateCustom,
+  type CustomProgression,
+} from "@/lib/custom";
 import { PATTERNS } from "@/lib/groove";
 import { copyOf, textFeel, textPreset, textProgression } from "@/lib/i18n";
 import {
@@ -36,6 +45,7 @@ import {
 import {
   COLOR_SWAPS,
   COMMON_DEGREES,
+  DEGREE_ROMAN,
   FEEL,
   KEYS,
   PRESETS,
@@ -126,6 +136,7 @@ function realizeArrangement(keyId: Parameters<typeof realizeStep>[0], steps: Arr
 export function Studio() {
   const settings = useSyncExternalStore(subscribeSettings, getSettingsSnapshot, getServerSettings);
   const parts = useSyncExternalStore(subscribeSong, getSongSnapshot, getServerSong);
+  const customs = useSyncExternalStore(subscribeCustom, getCustomSnapshot, getServerCustom);
   const { keyId, progressionId, preset, bpm, instrument, metronome, volume, loopLimit, lang, pattern } =
     settings;
   const copy = copyOf(lang);
@@ -135,12 +146,25 @@ export function Studio() {
   const [stand, setStand] = useState(false);
   const [songMode, setSongMode] = useState(false);
   const [spotlight, setSpotlight] = useState<ReturnType<typeof realizeStep> | null>(null);
+  const [draft, setDraft] = useState<{ id: string | null; name: string; degrees: Degree[] } | null>(null);
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const cardNodes = useRef<(HTMLDivElement | null)[]>([]);
   const arrangementRef = useRef<ArrStep[]>([]);
   const suppressClick = useRef(false);
 
-  const progression = progressionById(progressionId);
+  const progression = useMemo(() => {
+    const mine = customs.find((item) => item.id === progressionId);
+    if (!mine) return progressionById(progressionId);
+    return {
+      id: mine.id,
+      index: 0,
+      name: mine.name,
+      mood: "",
+      blurb: "",
+      steps: mine.steps,
+      shelf: "custom" as const,
+    };
+  }, [customs, progressionId]);
   const base = useMemo(() => freshArrangement(progression, preset), [progression, preset]);
   const dirty = Boolean(edited && editKey === progression.id);
   const arrangement = dirty && edited ? edited : base;
@@ -215,6 +239,7 @@ export function Studio() {
       setSelected(0);
       setSpotlight(null);
       setSongMode(false);
+      setDraft(null);
       clearDone();
     },
     [clearDone],
@@ -419,7 +444,36 @@ export function Studio() {
     if (!player.playing) player.toggle();
   }
 
-  const progressionText = textProgression(lang, progression);
+  const progressionText =
+    progression.shelf === "custom"
+      ? {
+          name: progression.name || copy.defaultMine(1),
+          mood: copy.customMood,
+          blurb: copy.customBlurb,
+        }
+      : textProgression(lang, progression);
+
+  function saveDraft() {
+    if (!draft || draft.degrees.length < 2) return;
+    const name = draft.name.trim() || copy.defaultMine(customs.length + (draft.id ? 0 : 1));
+    if (draft.id) updateCustom(draft.id, name, draft.degrees);
+    const id = draft.id || addCustom(name, draft.degrees);
+    if (id) selectProgression(id);
+  }
+
+  function beginDraft(existing?: CustomProgression) {
+    setSongMode(false);
+    setDraft(
+      existing
+        ? { id: existing.id, name: existing.name, degrees: existing.steps.map((step) => step.degree) }
+        : { id: null, name: "", degrees: [] },
+    );
+  }
+
+  function forgetCustom(id: string) {
+    removeCustom(id);
+    if (progressionId === id) selectProgression("pop");
+  }
   const recipes = PRESETS.map((item) => ({
     ...item,
     ...textPreset(lang, item),
@@ -572,6 +626,122 @@ export function Studio() {
                 );
               })}
             </div>
+            <div className="mt-4">
+              <h3 className="text-xs tracking-[0.18em] text-[#8a7b6b]">{copy.mine}</h3>
+              <div className="mt-2 space-y-1">
+                {customs.map((item) => {
+                  const active = item.id === progression.id && !songMode;
+                  return (
+                    <div key={item.id} className="flex items-start gap-1">
+                      <Button
+                        variant="ghost"
+                        className={cn(
+                          "h-auto min-w-0 flex-1 justify-start gap-3 whitespace-normal rounded-2xl px-2 py-2 text-left",
+                          active && "bg-[#fffaf3]",
+                        )}
+                        onClick={() => selectProgression(item.id)}
+                      >
+                        <span className="w-5 shrink-0 font-display text-lg text-[#8a7b6b]">+</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium text-[#1c1712]">
+                            {item.name || copy.defaultMine(1)}
+                          </span>
+                          <span className="mt-0.5 block font-display text-[11px] tracking-wide text-[#8a7b6b]">
+                            {item.steps.map((step) => step.roman).join("  ")}
+                          </span>
+                        </span>
+                      </Button>
+                      <div className="flex shrink-0 flex-col pt-1">
+                        <Button
+                          variant="ghost"
+                          className="h-7 px-2 text-[11px]"
+                          onClick={() => beginDraft(item)}
+                        >
+                          {copy.editProgression}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          className="h-7 px-2 text-[11px]"
+                          onClick={() => forgetCustom(item.id)}
+                        >
+                          {copy.remove}
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {draft ? (
+                <div className="mt-2 rounded-2xl border border-[#e4d7c6] bg-[#fffaf3] p-2">
+                  <input
+                    aria-label={copy.nameLabel}
+                    value={draft.name}
+                    placeholder={copy.defaultMine(customs.length + (draft.id ? 0 : 1))}
+                    maxLength={24}
+                    onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                    className="w-full rounded-xl border border-[#e4d7c6] bg-white px-2 py-1.5 text-sm text-[#1c1712] outline-none"
+                  />
+                  <p className="mt-2 text-[11px] leading-4 text-[#8a7b6b]">{copy.customHint}</p>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {([1, 2, 3, 4, 5, 6, 7] as Degree[]).map((degree) => {
+                      const note = key.spelling[degree - 1];
+                      const symbol = pretty(chordSymbol(note, naturalQuality(degree)));
+                      return (
+                        <button
+                          key={degree}
+                          type="button"
+                          className="rounded-lg border border-[#e4d7c6] px-1.5 py-1 text-left hover:bg-[#fff8ec] disabled:opacity-40"
+                          disabled={draft.degrees.length >= 8}
+                          onClick={() => setDraft({ ...draft, degrees: [...draft.degrees, degree] })}
+                        >
+                          <span className="block font-display text-xs leading-none text-[#1c1712]">
+                            {DEGREE_ROMAN[degree]}
+                          </span>
+                          <span className="mt-0.5 block text-[10px] leading-none text-[#8a7b6b]">{symbol}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {draft.degrees.map((degree, index) => (
+                      <button
+                        key={`${degree}-${index}`}
+                        type="button"
+                        className="rounded-md bg-[#fff8ec] px-1.5 py-0.5 font-display text-[11px] text-[#1c1712] ring-1 ring-[#e0a03a]"
+                        onClick={() =>
+                          setDraft({
+                            ...draft,
+                            degrees: draft.degrees.filter((_, slot) => slot !== index),
+                          })
+                        }
+                      >
+                        {DEGREE_ROMAN[degree]}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-2 flex gap-1">
+                    <Button
+                      className="h-8 flex-1 px-2 text-xs"
+                      disabled={draft.degrees.length < 2}
+                      onClick={saveDraft}
+                    >
+                      {copy.saveProgression}
+                    </Button>
+                    <Button variant="ghost" className="h-8 px-2 text-xs" onClick={() => setDraft(null)}>
+                      {copy.cancel}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <Button
+                  variant="outline"
+                  className="mt-2 h-9 w-full rounded-2xl"
+                  onClick={() => beginDraft()}
+                >
+                  {copy.addProgression}
+                </Button>
+              )}
+            </div>
           </section>
         </aside>
 
@@ -606,7 +776,7 @@ export function Studio() {
             <p className="text-xs tracking-[0.22em] text-[#8a7b6b]">
               {songMode
                 ? copy.song
-                : progression.shelf === "alt"
+                : progression.shelf === "alt" || progression.shelf === "custom"
                   ? `${progressionText.name} · ${progressionText.mood}`
                   : `${progression.index}. ${progressionText.name} · ${progressionText.mood}`}
             </p>
@@ -662,7 +832,7 @@ export function Studio() {
                 <p className="text-xs text-[#8a7b6b]">{songMode ? copy.playSong : copy.recolor}</p>
               )}
             </div>
-            {!songMode ? (
+            {!songMode && alternativesFor(progression.id).length > 0 ? (
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 <span className="text-xs text-[#8a7b6b]">{copy.alternatives}</span>
                 {alternativesFor(progression.id).map((item) => {
